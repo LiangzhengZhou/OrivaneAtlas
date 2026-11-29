@@ -92,6 +92,22 @@ export function ProjectMaterials({
         : entry.projectId === projectId) &&
       (showDeleted || !entry.deletedAt),
   );
+  const documentLabels = new Map(
+    library
+      .filter((entry) => entry.kind === "DOCUMENT")
+      .map(
+        (doc) =>
+          [
+            doc.id,
+            doc.title || (zh ? "未命名文档" : "Untitled document"),
+          ] as const,
+      ),
+  );
+  function materialLabel(entry: ProjectMaterial) {
+    return entry.kind === "DOCUMENT" && entry.targetId
+      ? (documentLabels.get(entry.targetId) ?? entry.title)
+      : entry.title;
+  }
   return (
     <section className="project-summary project-knowledge-list">
       <h2>{zh ? "项目知识" : "Knowledge"}</h2>
@@ -307,7 +323,7 @@ export function ProjectMaterials({
               }}
             >
               {entry.kind === "SPACE" ? "◈ " : ""}
-              {entry.title}
+              {materialLabel(entry)}
             </Button>
             <small>
               {entry.ownership === "OWNED"
@@ -335,7 +351,7 @@ export function ProjectMaterials({
               </Button>
             ) : (
               <EntityMenu
-                title={entry.title}
+                title={materialLabel(entry)}
                 pending={busy}
                 {...(entry.kind === "FILE"
                   ? {

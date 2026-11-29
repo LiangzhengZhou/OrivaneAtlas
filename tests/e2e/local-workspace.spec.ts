@@ -9,6 +9,49 @@ import type { LocalWrite } from "../../packages/application/src/local-persistenc
 import type { LibraryFile } from "../../packages/domain/src/library-file";
 import type { IndexedDbLocalStore } from "../../packages/storage-local/src/indexed-db";
 
+test("editor paste menu preserves text and explains denied clipboard access", async ({
+  page,
+}, info) => {
+  await productionAssets(page, []);
+  await page.goto(productionOrigin + "/#notes");
+  await page.locator(".page-header .compact-create").click();
+  const editor = page.getByRole("tabpanel").locator(".cm-content");
+  await editor.fill("before ");
+  await editor.press("Control+End");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, "read", {
+      configurable: true,
+      value: async () => [
+        new ClipboardItem({
+          "text/plain": new Blob(["clipboard text"], { type: "text/plain" }),
+        }),
+      ],
+    });
+  });
+  const menu = page.getByRole("menuitem", { name: /^(Paste|粘贴)$/ });
+  await editor.click({ button: "right" });
+  await menu.click();
+  await expect(editor).toHaveText("before clipboard text");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, "read", {
+      configurable: true,
+      value: async () => {
+        throw new DOMException("Denied", "NotAllowedError");
+      },
+    });
+  });
+  await editor.click({ button: "right" });
+  await menu.click();
+  await expect(
+    page.getByText(
+      info.project.name.endsWith("zh")
+        ? /无法读取剪贴板/
+        : /Clipboard access is unavailable/,
+    ),
+  ).toBeVisible();
+  await expect(editor).toHaveText("before clipboard text");
+});
+
 test("note ZIP extracts with a Unicode title, static image and animation", async ({
   page,
 }, info) => {

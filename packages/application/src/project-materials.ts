@@ -126,7 +126,10 @@ export class ProjectService {
       kind,
       ownership: "OWNED",
       targetId,
-      title: requireTitle(title),
+      title:
+        kind === "DOCUMENT" && title === ""
+          ? "Untitled document"
+          : requireTitle(title),
       mime: null,
       size: 0,
       version: 1,

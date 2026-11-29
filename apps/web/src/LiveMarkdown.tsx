@@ -37,6 +37,7 @@ import {
 } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { useTranslation } from "react-i18next";
+import { showToast } from "./app/ToastHost";
 import { largeMarkdownLanguage } from "./features/documents/large-markdown-language";
 import { MarkdownCommandIcon } from "./features/documents/MarkdownCommandIcon";
 import {
@@ -698,19 +699,63 @@ export function LiveMarkdown({
     const view = editorRef.current;
     if (!view) return;
     restoreContextSelection(view);
-    try {
-      const text = await navigator.clipboard.readText();
-      if (!text) return;
-      const { from, to } = view.state.selection.main;
-      view.dispatch({
-        changes: { from, to, insert: text },
-        selection: { anchor: from + text.length },
-        userEvent: "input.paste",
-      });
-    } catch {
-      // Clipboard read can be denied by the host; leave the document unchanged.
-    }
+    const { doc, selection } = view.state;
     closeContext();
+    try {
+      const clipboard = navigator.clipboard;
+      const items = clipboard?.read ? await clipboard.read() : [];
+      const images: File[] = [];
+      if (onImages) {
+        for (const item of items) {
+          const mime = item.types.find((type) => type.startsWith("image/"));
+          if (mime)
+            images.push(
+              new File([await item.getType(mime)], "clipboard-image", {
+                type: mime,
+              }),
+            );
+        }
+      }
+      let text = "";
+      if (!images.length) {
+        const plain = items.find((item) => item.types.includes("text/plain"));
+        if (plain) text = await (await plain.getType("text/plain")).text();
+        else if (!items.length) text = await clipboard.readText();
+      }
+      if (editorRef.current !== view) return;
+      if (
+        view.state.doc !== doc ||
+        !view.state.selection.eq(selection) ||
+        !view.hasFocus
+      ) {
+        showToast(
+          zh
+            ? "插入位置已改变，请在目标位置重新粘贴。"
+            : "The insertion point changed. Paste again at the intended position.",
+        );
+        return;
+      }
+      if (images.length) {
+        onImages?.(images);
+      } else if (text) {
+        view.dispatch(view.state.replaceSelection(text), {
+          userEvent: "input.paste",
+          scrollIntoView: true,
+        });
+      } else {
+        showToast(
+          zh
+            ? "剪贴板中没有可粘贴的文本或图片。"
+            : "No text or image is available to paste.",
+        );
+      }
+    } catch {
+      showToast(
+        zh
+          ? "无法读取剪贴板。请在编辑区按 Ctrl/⌘+V 粘贴。"
+          : "Clipboard access is unavailable. Press Ctrl/⌘+V in the editor to paste.",
+      );
+    }
   }
   function selectAll() {
     const view = editorRef.current;

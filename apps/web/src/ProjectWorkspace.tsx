@@ -247,9 +247,21 @@ export function ProjectWorkspace({
         const document = snapshot.library.find(
           (entry) => entry.id === material.targetId && !entry.deletedAt,
         );
-        return document ? [{ document, material }] : [];
+        return document
+          ? [
+              {
+                document,
+                material,
+                label:
+                  document.title ||
+                  (i18n.language.startsWith("zh")
+                    ? "未命名文档"
+                    : "Untitled document"),
+              },
+            ]
+          : [];
       });
-  }, [projectIds, snapshot.library, snapshot.projectMaterials]);
+  }, [projectIds, snapshot.library, snapshot.projectMaterials, i18n.language]);
   const edges = snapshot.edges.filter(
     (edge) => taskIds.has(edge.fromId) && taskIds.has(edge.toId),
   );
@@ -947,7 +959,7 @@ export function ProjectWorkspace({
             </header>
             {projectDocuments.length ? (
               <div className="project-documents-list">
-                {projectDocuments.map(({ document, material }) => (
+                {projectDocuments.map(({ document, material, label }) => (
                   <div className="project-document-row" key={document.id}>
                     <Button
                       type="button"
@@ -956,10 +968,10 @@ export function ProjectWorkspace({
                         onOpen({ kind: "DOCUMENT", id: document.id })
                       }
                     >
-                      {document.title}
+                      {label}
                     </Button>
                     <EntityMenu
-                      title={document.title}
+                      title={label}
                       pending={busy}
                       onDelete={() =>
                         void removeProjectMaterial(material, true)

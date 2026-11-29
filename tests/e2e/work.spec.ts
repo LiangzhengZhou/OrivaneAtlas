@@ -19463,6 +19463,104 @@ test("task date pickers escape the task dialog and open for both dates", async (
   await expect(calendar).toBeVisible();
 });
 
+for (const method of ["keyboard", "menu"] as const) {
+  test(`project document retains an untitled pasted image via ${method}`, async ({
+    page,
+    context,
+    workbench,
+  }, info) => {
+    const zh = info.project.name.endsWith("zh");
+    await unlock(
+      page,
+      workbench.url,
+      workbench.secret,
+      words(info.project.name),
+    );
+    const project = await mutation(page, "/api/work/create", {
+      title: "Language study",
+      type: "PROJECT",
+    });
+    const url =
+      workbench.url + `/#projects/${project.id}?tab=documents&scope=DIRECT`;
+    await page.goto(url);
+    await page.locator(".project-documents-header button").click();
+    const editor = pane(page).locator(".cm-content");
+    await editor.click();
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin: workbench.url,
+    });
+    await page.evaluate(async () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 6;
+      canvas.height = 4;
+      canvas.getContext("2d")!.fillRect(0, 0, 6, 4);
+      const png = await new Promise<Blob>((resolve) =>
+        canvas.toBlob((b) => resolve(b!)),
+      );
+      await navigator.clipboard.write([
+        new ClipboardItem({ "image/png": png }),
+      ]);
+    });
+    if (method === "keyboard") await page.keyboard.press("Control+v");
+    else {
+      await editor.click({ button: "right" });
+      await page
+        .getByRole("menuitem", { name: zh ? "粘贴" : "Paste", exact: true })
+        .click();
+    }
+
+    await expect
+      .poll(
+        async () => {
+          const snap = await (
+            await page.request.get(workbench.url + "/api/snapshot")
+          ).json();
+          const materials = snap.projectMaterials.filter(
+            (m: { projectId: string; kind: string }) =>
+              m.projectId === project.id && m.kind === "DOCUMENT",
+          );
+          if (materials.length !== 1) return null;
+          const doc = snap.library.find(
+            (d: { id: string }) => d.id === materials[0].targetId,
+          );
+          return (
+            doc?.title === "" &&
+            /^\s*!\[\]\(\/api\/v1\/files\/bytes\?id=[\w-]+\)\s*$/.test(
+              doc.bodyMd,
+            )
+          );
+        },
+        { timeout: 12000 },
+      )
+      .toBe(true);
+    await page.goto(workbench.url);
+    await page.goto(url);
+    await page
+      .locator(".project-document-row")
+      .getByRole("button", {
+        name: zh ? "未命名文档" : "Untitled document",
+        exact: true,
+      })
+      .click();
+    await expect(pane(page).locator(".document-title")).toHaveValue("");
+    await pane(page)
+      .getByRole("button", { name: zh ? "阅读" : "Read", exact: true })
+      .click();
+    await expect
+      .poll(() =>
+        pane(page)
+          .locator("img")
+          .first()
+          .evaluate((el: HTMLImageElement) => [
+            el.naturalWidth,
+            el.naturalHeight,
+          ]),
+      )
+      .toEqual([6, 4]);
+    await page.screenshot({ path: info.outputPath("reopened.png") });
+  });
+}
+
 test("project documents tab creates and reuses the project space", async ({
   page,
   workbench,

@@ -1,0 +1,5 @@
+# ADR 0156 · Untitled documents in projects
+
+Library documents may have an empty title. A project material is a separate record with a required nonempty label in existing clients and replay contracts. Create or link the untitled document with the stable material label “Untitled document”, preserving the actual document title, original Markdown, space ownership and existing atomic transaction. Project views display the current document title with a localized empty-title placeholder. Duplicate untitled documents remain distinguishable by entity ID.
+
+This removes the title prerequisite when users start a document with a pasted picture. Implementation is limited to material labeling, project display and the editor clipboard command. Existing replicas can validate the material label. Upgrade the server as well as the local writer before relying on replay of an empty-title create command. No schema migration. Exercise both paste entry points, save, server replay and reopening an untitled document with a decoded image.
