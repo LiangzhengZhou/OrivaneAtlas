@@ -1,3 +1,7 @@
+## Session 433 · 2026-12-04 · 工作区与 Windows 托盘
+
+Windows 隔离测试覆盖并发启动、最小化、关闭入托盘和重新启动。安装版升级与通知激活尚未验证。[设计与验证范围](../adr/0157-windows-single-instance.md)
+
 ## Session 428 · 笔记 ZIP 导出
 
 新版原机直接导出后，Windows 解压、正文引用和静态及多帧媒体均已验证。[发布检查点](CHECKPOINT-428.md)

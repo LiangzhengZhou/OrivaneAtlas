@@ -1,3 +1,7 @@
+## Session 433 · 2026-12-04 · 工作区与 Windows 托盘
+
+Windows 重复启动改为恢复现有窗口，隔离验证通过。未发布。[设计与验证范围](../adr/0157-windows-single-instance.md)
+
 ## Session 428 · 笔记 ZIP 导出
 
 v3.2.6 已发布、部署并完成 Windows 原机导出。[发布检查点](CHECKPOINT-428.md)

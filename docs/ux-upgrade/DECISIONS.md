@@ -1,3 +1,7 @@
+## Session 433 · 2026-12-04 · 工作区与 Windows 托盘
+
+按应用标识限制 Windows 实例，复用托盘恢复操作。工作区选择保持显式，不自动合并。[设计与验证范围](../adr/0157-windows-single-instance.md)
+
 ## Session 428 · 笔记 ZIP 导出
 
 复用项目已有的 fflate 0.8.3，存储原媒体字节以保留动画；使用系统解压与原文件比对验证兼容性。[发布检查点](CHECKPOINT-428.md)

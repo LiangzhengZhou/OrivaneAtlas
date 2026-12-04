@@ -28,10 +28,11 @@ sha2 = "0.10.9"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "time"] }
 
 [target."cfg(windows)".dependencies]
+tauri-plugin-single-instance = "~2.4.5"
 tauri-plugin-updater = "2.11.0"
 windows-core = "=0.61.2"
 tauri = { version = "2", features = ["tray-icon"] }
-windows-sys = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_Foundation"] }
+windows-sys = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_System_Threading"] }
 
 [target."cfg(windows)".dependencies.windows]
 version = "0.61.3"

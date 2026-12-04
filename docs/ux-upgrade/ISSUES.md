@@ -1,3 +1,7 @@
+## Session 433 · 2026-12-04 · 工作区与 Windows 托盘
+
+旧安装版仍允许多开。空总览已通过打开账户工作区解决，原本地副本为何未列出尚无定论。[设计与验证范围](../adr/0157-windows-single-instance.md)
+
 ## Session 428 · 笔记 ZIP 导出
 
 已修复含图片 ZIP 的格式错误。升级后重新导出即可得到正确归档。Android 真机导出仍未验证。[发布检查点](CHECKPOINT-428.md)

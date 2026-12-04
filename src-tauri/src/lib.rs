@@ -9,6 +9,8 @@ mod update;
 pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(windows)]
+    let builder = builder.plugin(tray::single_instance());
+    #[cfg(windows)]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     #[cfg(target_os = "android")]
     let builder = builder.plugin(
@@ -48,7 +50,7 @@ pub fn run() {
             })
             .build(),
     );
-    builder
+    let builder = builder
         .setup(|app| {
             #[cfg(windows)]
             {
@@ -91,7 +93,11 @@ pub fn run() {
             transport::server_upload_chunk,
             transport::file_preview_lease,
             transport::server_download_file
-        ])
-        .run(tauri::generate_context!())
-        .expect("failed to run Orivane Atlas");
+        ]);
+    let context = tauri::generate_context!();
+    #[cfg(windows)]
+    let result = tray::run(builder, context);
+    #[cfg(not(windows))]
+    let result = builder.run(context);
+    result.expect("failed to run Orivane Atlas");
 }
