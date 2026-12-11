@@ -1,8 +1,13 @@
 import { memo, type RefObject, useLayoutEffect, useRef, useState } from "react";
-import { Button } from "../../components/ui/Button";
 import { Markdown } from "../../Markdown";
 import { HtmlNotePreview } from "./HtmlNotePreview";
 import { htmlNoteSource } from "./htmlNote";
+import {
+  buildReadingOutline,
+  type ReadingHeading,
+  ReadingOutline,
+  type useReadingOutlineState,
+} from "./ReadingOutline";
 
 function readingScroller(element: HTMLElement) {
   for (
@@ -25,6 +30,7 @@ export const DocumentReading = memo(function DocumentReading({
   active,
   readMode,
   position,
+  outline,
   zh,
 }: {
   text: string;
@@ -32,39 +38,16 @@ export const DocumentReading = memo(function DocumentReading({
   active: boolean;
   readMode: boolean;
   position: RefObject<number | null>;
+  outline: ReturnType<typeof useReadingOutlineState>;
   zh: boolean;
 }) {
   const html = htmlNoteSource(text);
   const root = useRef<HTMLDivElement>(null);
-  const [headings, setHeadings] = useState<
-    { element: HTMLElement; path: string }[]
-  >([]);
-  const [selected, setSelected] = useState("");
+  const [headings, setHeadings] = useState<ReadingHeading[]>([]);
   useLayoutEffect(() => {
-    if (!active || !root.current) return;
-    const entries = Array.from(
-      root.current.querySelectorAll<HTMLElement>(
-        ".markdown :is(h1,h2,h3,h4,h5,h6)",
-      ),
-    ).filter((heading) => heading.textContent?.trim());
-    const ancestors: { level: number; title: string }[] = [];
-    setHeadings(
-      entries.map((element) => {
-        const level = Number(element.tagName.slice(1));
-        while (
-          ancestors.length &&
-          ancestors[ancestors.length - 1]!.level >= level
-        )
-          ancestors.pop();
-        ancestors.push({ level, title: element.textContent!.trim() });
-        return {
-          element,
-          path: ancestors.map((entry) => entry.title).join(" › "),
-        };
-      }),
-    );
-    setSelected("");
-  }, [active, text]);
+    if (!readMode || !root.current) return;
+    setHeadings(buildReadingOutline(root.current));
+  }, [readMode, text]);
   useLayoutEffect(() => {
     if (!active || !root.current) return;
     const content = root.current.querySelector<HTMLElement>(".markdown");
@@ -83,43 +66,46 @@ export const DocumentReading = memo(function DocumentReading({
     return () => target.removeEventListener("scroll", remember);
   }, [active, position, headings]);
 
-  function goToHeading() {
-    const heading = headings[Number(selected)]?.element;
-    if (selected === "" || !heading || !root.current?.contains(heading)) return;
-    heading.tabIndex = -1;
-    heading.focus({ preventScroll: true });
-    heading.scrollIntoView({ block: "start", behavior: "instant" });
+  function preserveParagraph(changeWidth: () => void) {
+    const content = root.current?.querySelector<HTMLElement>(".markdown");
+    if (!content) return changeWidth();
+    const scroller = readingScroller(content);
+    const edge =
+      scroller === document.scrollingElement
+        ? 0
+        : scroller.getBoundingClientRect().top;
+    const bounds = content.getBoundingClientRect();
+    const block =
+      bounds.top < edge
+        ? document
+            .elementFromPoint(bounds.left + bounds.width / 2, edge + 48)
+            ?.closest("p,li,pre,table,h1,h2,h3,h4,h5,h6")
+        : null;
+    const before =
+      block && content.contains(block)
+        ? block.getBoundingClientRect().top
+        : null;
+    changeWidth();
+    if (before !== null && block)
+      scroller.scrollTop += block.getBoundingClientRect().top - before;
   }
+
   return (
     <div
       ref={root}
       className={"document-reading " + (readMode ? "" : "print-only")}
     >
       <h1 className="print-only">{title}</h1>
-      {active && headings.length > 1 && (
-        <nav
-          className="document-outline no-print"
-          aria-label={zh ? "文档目录" : "Document contents"}
-        >
-          <label>
-            {zh ? "目录" : "Contents"}
-            <select
-              value={selected}
-              onChange={(event) => setSelected(event.currentTarget.value)}
-            >
-              <option value="">{zh ? "选择章节" : "Choose a heading"}</option>
-              {headings.map((heading, index) => (
-                <option key={index} value={index}>
-                  {heading.path}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button disabled={selected === ""} onClick={goToHeading}>
-            {zh ? "前往章节" : "Go to heading"}
-          </Button>
-        </nav>
-      )}
+      {readMode && (headings.length > 1 || headings[0]?.children.length) ? (
+        <ReadingOutline
+          headings={headings}
+          active={active}
+          zh={zh}
+          state={outline}
+          preserveParagraph={preserveParagraph}
+          text={text}
+        />
+      ) : null}
       {html === null ? (
         <Markdown text={text} />
       ) : (

@@ -1,3 +1,7 @@
+## Session 439 · 阅读目录
+
+完成 Markdown 长文目录的桌面侧栏与移动端底部面板，已有本地构建和交互证据。[验证记录](CHECKPOINT-439.md)
+
 ## Session 433 · 2026-12-04 · 工作区与 Windows 托盘
 
 Windows 重复启动改为恢复现有窗口，隔离验证通过。未发布。[设计与验证范围](../adr/0157-windows-single-instance.md)

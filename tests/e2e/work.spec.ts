@@ -20575,11 +20575,12 @@ test("long Markdown contents jump to rendered headings and preserve reading posi
     zh = info.project.name.endsWith("zh");
   await unlock(page, workbench.url, workbench.secret, w);
   const paragraph = "An observation entered in the field record. ".repeat(25);
-  const body = Array.from(
+  const sections = Array.from(
     { length: 18 },
     (_, i) =>
-      `# Section ${i + 1}\n\n## Observations\n\n${(paragraph + "\n\n").repeat(6)}\n\n\`\`\`text\n# sample code\n\`\`\`\n`,
+      `## Section ${i + 1}\n\n#### Observations\n\n${(paragraph + "\n\n").repeat(6)}\n\n\`\`\`text\n# sample code\n\`\`\`\n`,
   ).join("\n");
+  const body = "# Field monograph\n\n" + sections;
   for (const [title, bodyMd] of [
     ["Short reference", "# Reference\n\nSingle heading"],
     ["Field monograph", body],
@@ -20600,21 +20601,57 @@ test("long Markdown contents jump to rendered headings and preserve reading posi
   await open("Field monograph");
   const start = Date.now();
   await documentMode(page, w.desk.read);
-  const select = pane(page).getByRole("combobox", {
+  const trigger = pane(page).getByRole("button", {
     name: zh ? "目录" : "Contents",
     exact: true,
   });
-  await expect(select.locator("option")).toHaveCount(37);
+  await trigger.click();
+  const mobile = info.project.name.startsWith("mobile");
+  const panel = pane(page).locator(mobile ? ".outline-sheet" : ".outline-dock");
+  await expect(panel).toBeVisible();
+  const entries = panel.locator(".outline-heading");
+  await expect(entries).toHaveCount(19);
   const readyMs = Date.now() - start;
-  await select.selectOption({ label: "Section 14 › Observations" });
-  await page.screenshot({ path: info.outputPath("long-reading-outline.png") });
-  const go = pane(page).getByRole("button", {
-    name: zh ? "前往章节" : "Go to heading",
+  const rootToggle = panel.getByRole("button", {
+    name: zh ? "折叠 Field monograph" : "Collapse Field monograph",
+    exact: true,
   });
-  await go.focus();
-  await go.press("Enter");
-  const heading = pane(page).locator(".document-reading h2").nth(13);
+  await rootToggle.click();
+  await expect(entries).toHaveCount(1);
+  await panel
+    .getByRole("button", {
+      name: zh ? "展开 Field monograph" : "Expand Field monograph",
+      exact: true,
+    })
+    .press("Enter");
+  await panel
+    .getByRole("button", { name: zh ? "关闭目录" : "Close contents" })
+    .press("Escape");
+  await expect(trigger).toBeFocused();
+  await trigger.press("Enter");
+  await expect(entries).toHaveCount(19);
+  const expand = panel.getByRole("button", {
+    name: zh ? "展开 Section 14" : "Expand Section 14",
+    exact: true,
+  });
+  await expand.press("Enter");
+  await expect(entries).toHaveCount(20);
+  const item = panel.getByRole("button", { name: "Observations", exact: true });
+  await expect(item).toBeVisible();
+  await item.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("long-reading-outline.png") });
+  await page.evaluate(() =>
+    document.documentElement.setAttribute("data-theme", "dark"),
+  );
+  await page.screenshot({
+    path: info.outputPath("long-reading-outline-dark.png"),
+  });
+  if (mobile) await item.tap();
+  else await item.press("Enter");
+  const heading = pane(page).locator(".document-reading h4").nth(13);
   await expect(heading).toBeFocused();
+  if (mobile) await expect(panel).toHaveCount(0);
+  else await expect(panel).toBeVisible();
   const offset = () => heading.evaluate((el) => el.getBoundingClientRect().top);
   await expect.poll(offset).toBeGreaterThanOrEqual(0);
   await expect.poll(offset).toBeLessThan(220);
@@ -20642,7 +20679,7 @@ test("long Markdown contents jump to rendered headings and preserve reading posi
       {
         sourceCharacters: body.length,
         sectionCount: 18,
-        headingCount: 36,
+        headingCount: 37,
         readyMs,
         offsetBefore: before,
         offsetAfter: await offset(),
@@ -20651,6 +20688,87 @@ test("long Markdown contents jump to rendered headings and preserve reading posi
       2,
     ),
   );
+});
+
+test("reading outline fits the reader and reveals one branch at a time", async ({
+  page,
+  workbench,
+}, info) => {
+  const w = words(info.project.name),
+    zh = info.project.name.endsWith("zh");
+  const mobile = info.project.name.startsWith("mobile");
+  await unlock(page, workbench.url, workbench.secret, w);
+  const title = "力量训练动作手册";
+  const bodyMd = [
+    "# " + title,
+    "按训练部位查阅动作。",
+    "## 胸部 Chest",
+    "### 推举",
+    "#### 坐姿推胸 Machine Chest Press",
+    "器械推胸的训练记录。",
+    "#### 上斜哑铃卧推 Incline Dumbbell Bench Press",
+    "### 夹胸",
+    "#### 绳索夹胸 Cable Fly",
+    "## 背部 Back",
+    "### 坐姿划船 Seated Cable Row",
+    "## 肩部 Shoulders",
+    "### 器械反向飞鸟 Reverse Pec Deck",
+    "## 腿部 Legs",
+    "### 坐姿腿屈伸 Leg Extension",
+  ].join("\n\n");
+  await mutation(page, "/api/note/save", {
+    id: null,
+    version: 0,
+    input: { kind: "NOTE", day: null, title, bodyMd },
+  });
+  await page.goto(workbench.url + "/#notes");
+  await page.reload();
+  await page.locator(".note-card").filter({ hasText: title }).press("Enter");
+  await documentMode(page, w.desk.read);
+  await pane(page)
+    .getByRole("button", { name: zh ? "目录" : "Contents", exact: true })
+    .click();
+  const panel = pane(page).locator(mobile ? ".outline-sheet" : ".outline-dock");
+  const expand = (name: string) =>
+    panel.getByRole("button", {
+      name: (zh ? "展开 " : "Expand ") + name,
+      exact: true,
+    });
+  await expand("胸部 Chest").click();
+  await expand("推举").click();
+  await expect(expand("背部 Back")).toHaveAttribute("aria-expanded", "false");
+  const target = panel.getByRole("button", {
+    name: "上斜哑铃卧推 Incline Dumbbell Bench Press",
+    exact: true,
+  });
+  await expect(target).toBeVisible();
+  const bounds = await panel.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(
+    page.viewportSize()!.width + 1,
+  );
+  if (mobile)
+    expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  else {
+    const content = await pane(page)
+      .locator(".document-reading > .markdown")
+      .boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(content!.x + content!.width);
+  }
+  await page.screenshot({
+    path: info.outputPath("training-outline-light.png"),
+  });
+  await page.evaluate(() =>
+    document.documentElement.setAttribute("data-theme", "dark"),
+  );
+  await page.screenshot({ path: info.outputPath("training-outline-dark.png") });
+  await target.click();
+  await expect(
+    pane(page).getByRole("heading", {
+      name: "上斜哑铃卧推 Incline Dumbbell Bench Press",
+      exact: true,
+    }),
+  ).toBeFocused();
 });
 
 test("graph search bounds the visible results and supports keyboard selection and empty search recovery", async ({

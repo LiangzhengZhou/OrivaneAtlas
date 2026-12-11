@@ -40,6 +40,7 @@ import { DocumentSaveStatus } from "./features/documents/DocumentSaveStatus";
 import { HtmlNoteImport } from "./features/documents/HtmlNoteImport";
 import { htmlNoteBody, htmlNoteSource } from "./features/documents/htmlNote";
 import { mergeMarkdown } from "./features/documents/merge";
+import { useReadingOutlineState } from "./features/documents/ReadingOutline";
 import { FileDetail, type FileDraft } from "./features/files/FileDetail";
 import { fileMarkdownLink } from "./features/files/fileRoute";
 import { DocumentSpaceActions } from "./features/knowledge/DocumentSpaceActions";
@@ -644,6 +645,7 @@ function DocumentPane({
   const [printing, setPrinting] = useState(false);
   const readingBody = useRef<string | null>(null);
   const readingPosition = useRef<number | null>(null);
+  const readingOutline = useReadingOutlineState();
   useEffect(() => {
     if (!active) return;
     const prepare = () =>
@@ -1895,6 +1897,7 @@ function DocumentPane({
           active={active && mode === "read"}
           readMode={mode === "read"}
           position={readingPosition}
+          outline={readingOutline}
           zh={zh}
         />
       )}
