@@ -1,3 +1,11 @@
+## Session 443 · 手机长按选字
+
+2026-12-22，`codex/reading-outline`，起始 HEAD `72acc9d`。共享 Markdown 编辑器已区分触屏、鼠标和键盘入口。旧版手机模拟可复现遮挡，修复后相关 Playwright 用例 18/18 通过。[修复前](evidence/session443/mobile-before.png) · [修复后](evidence/session443/mobile-after.png)。均使用合成笔记，截图只记录网页层。待 Android 真机检查系统复制栏和手柄，未发布。
+
+关联编辑与阅读回归另通过 9 项，合计 27/27。复跑命令为 `pnpm build` 后执行 `pnpm test:e2e --grep 'touch selection keeps|a touch gesture after|editor paste menu|project document retains an untitled pasted image|private image editing: modern picker|notes, safe reading|live blocks autosave IME tabs|inline and block math render while editing'`。
+
+`pnpm check` 成功，Vitest 1607 通过，未配置原生传输测试程序，跳过 1 项。日志在 `.artifacts/ux443/check.log`。无测试进程待收尾。
+
 ## Session 439 · 阅读目录
 
 完成 Markdown 长文目录的桌面侧栏与移动端底部面板，已有本地构建和交互证据。[验证记录](CHECKPOINT-439.md)

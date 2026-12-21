@@ -9,6 +9,125 @@ import type { LocalWrite } from "../../packages/application/src/local-persistenc
 import type { LibraryFile } from "../../packages/domain/src/library-file";
 import type { IndexedDbLocalStore } from "../../packages/storage-local/src/indexed-db";
 
+test("touch selection keeps the native edit menu and mouse and keyboard commands still work", async ({
+  page,
+  context,
+}, info) => {
+  await productionAssets(page, []);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: productionOrigin,
+  });
+  await page.goto(productionOrigin + "/#notes");
+  await page.locator(".page-header .compact-create").click();
+  const editor = page.getByRole("tabpanel").locator(".cm-content");
+  const menu = page.locator(".markdown-context-menu");
+  const text = "Chest press 100 lbs";
+  await editor.fill(text);
+  await editor.press("Control+End");
+  await editor.click({ button: "right" });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await editor.press("Control+Home");
+  await editor.press("Control+Shift+ArrowRight");
+  const selected = () => page.evaluate(() => window.getSelection()?.toString());
+  await expect.poll(selected).toMatch(/^Chest\s?$/);
+  const original = await selected();
+  // Some WebViews report a long press as a MouseEvent with no pointerType.
+  const defaults = await editor.evaluate((element) => {
+    element.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        bubbles: true,
+        pointerType: "touch",
+        button: 0,
+      }),
+    );
+    const init = { bubbles: true, cancelable: true, button: 2 };
+    return [
+      element.dispatchEvent(
+        new PointerEvent("contextmenu", { ...init, pointerType: "touch" }),
+      ),
+      element.dispatchEvent(new MouseEvent("contextmenu", init)),
+    ];
+  });
+  await page.screenshot({ path: info.outputPath("touch-selection.png") });
+  expect(defaults).toEqual([true, true]);
+  await expect(menu).toHaveCount(0);
+  await expect.poll(selected).toBe(original);
+  await editor.press("Control+c");
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  await expect.poll(clipboard).toBe(original);
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await editor.press("Shift+F10");
+  await expect(menu).toBeVisible();
+  await menu.getByRole("menuitem", { name: /^(Copy|复制)$/ }).click();
+  await expect.poll(clipboard).toBe(original);
+  await editor.click({ button: "right" });
+  await expect(menu).toBeVisible();
+  await expect(editor).toHaveText(text);
+});
+
+test("a touch gesture after a right click allows the WebView's untyped context menu", async ({
+  page,
+}) => {
+  await productionAssets(page, []);
+  await page.goto(productionOrigin + "/#notes");
+  await page.locator(".page-header .compact-create").click();
+  const editor = page.getByRole("tabpanel").locator(".cm-content");
+  const text = "Bench press 100 lbs";
+  await editor.fill(text);
+  await editor.press("Control+s");
+  await expect(
+    page.getByRole("tabpanel").locator(".document-title"),
+  ).toHaveValue(text);
+  const menu = page.locator(".markdown-context-menu");
+  await editor.click({ button: "right" });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  const session = await page.context().newCDPSession(page);
+  await session.send("Emulation.setTouchEmulationEnabled", {
+    enabled: true,
+    maxTouchPoints: 1,
+  });
+  const line = editor.locator(".cm-line").first();
+  await line.scrollIntoViewIfNeeded();
+  const point = await line.evaluate((el) => {
+    const bounds = el.getBoundingClientRect();
+    el.addEventListener(
+      "touchstart",
+      (event) => {
+        if (event.isTrusted) el.dataset.touchStarted = "true";
+      },
+      { once: true },
+    );
+    return { x: bounds.x + 22, y: bounds.y + bounds.height / 2 };
+  });
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [point],
+  });
+  try {
+    await expect(line).toHaveAttribute("data-touch-started", "true");
+    // Headless Chromium delivers touch input but lacks Android's selection UI.
+    const allowed = await line.evaluate((el) =>
+      el.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          button: 2,
+        }),
+      ),
+    );
+    expect(allowed).toBe(true);
+    await expect(menu).toHaveCount(0);
+  } finally {
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  }
+  await expect(editor).toHaveText(text);
+});
+
 test("editor paste menu preserves text and explains denied clipboard access", async ({
   page,
 }, info) => {

@@ -536,15 +536,6 @@ export function LiveMarkdown({
             ...historyKeymap,
           ]),
           EditorView.domEventHandlers({
-            mousedown: (event, view) => {
-              if (event.button !== 2) return false;
-              const selection = view.state.selection.main;
-              contextSelection.current = {
-                anchor: selection.anchor,
-                head: selection.head,
-              };
-              return false;
-            },
             blur: () => {
               flush();
             },
@@ -817,26 +808,37 @@ export function LiveMarkdown({
       window.removeEventListener("keydown", key);
     };
   }, [contextOpen]);
-  useEffect(() => {
-    const capture = (event: PointerEvent) => {
-      if (event.button !== 2) return;
-      const view = editorRef.current;
-      if (!view) return;
-      const selection = view.state.selection.main;
-      contextSelection.current = {
-        anchor: selection.anchor,
-        head: selection.head,
-      };
-    };
-    window.addEventListener("pointerdown", capture, true);
-    return () => window.removeEventListener("pointerdown", capture, true);
-  }, []);
+  function rememberSelection() {
+    const selection = editorRef.current?.state.selection.main;
+    contextSelection.current = selection
+      ? { anchor: selection.anchor, head: selection.head }
+      : null;
+  }
   return (
     <div className="markdown-editor-surface" ref={surface}>
       <div
         className={`live-markdown${source ? " markdown-source" : ""}`}
         ref={parent}
+        onPointerDownCapture={(event) => {
+          // Capture before CodeMirror moves the caret on a secondary click.
+          if (
+            event.pointerType === "mouse" &&
+            (event.button === 2 || (event.button === 0 && event.ctrlKey))
+          )
+            rememberSelection();
+          else contextSelection.current = null;
+        }}
+        onTouchStartCapture={() => {
+          // Some WebViews emit a plain MouseEvent for a long press.
+          contextSelection.current = null;
+        }}
         onContextMenu={(event) => {
+          const native = event.nativeEvent;
+          if (
+            !contextSelection.current ||
+            ("pointerType" in native && native.pointerType === "touch")
+          )
+            return;
           event.preventDefault();
           const view = editorRef.current;
           if (view && contextSelection.current)
@@ -853,6 +855,7 @@ export function LiveMarkdown({
             (event.shiftKey && event.key === "F10")
           ) {
             event.preventDefault();
+            rememberSelection();
             setContextPoint({
               left: Math.max(8, window.innerWidth / 2 - 120),
               top: Math.max(8, window.innerHeight / 2 - 180),
